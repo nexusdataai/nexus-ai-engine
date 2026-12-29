@@ -1,176 +1,105 @@
-# nexus-ai-engine
+<div align="center">
 
-**Nexus AI Engine** is the shared **compute plane** for running business and
-operations workflows at scale. Operators and product teams define **journeys**
-as declarative graphs; the engine compiles them, schedules work on a **worker
-fleet**, and runs each step as a **registered tool**—with retries, approvals,
-audit logs, and live progress—while **Nexus Ontology** stays the **data plane**
-(VDL queries, connectors, schema, credentials).
+# Nexus AI Engine
 
-Authoritative specs: [`docs/spec/README.md`](docs/spec/README.md) · operator
-guide: [`docs/user-guide/`](docs/user-guide/) · delivery plan:
-[`docs/dev-plan/000-master-plan.md`](docs/dev-plan/000-master-plan.md).
+<img src="docs/assets/banner.gif" alt="Nexus AI Engine — journey execution and Journey Studio" width="100%">
 
----
+### Run versioned business journeys at scale — without re-planning every batch with an LLM
 
-## Business overview
+Define **journeys** as declarative graphs; the engine **compiles** them, **schedules** work on a **worker fleet**, and runs each step as a **registered tool** — retries, approvals, audit logs, and live progress — while **Nexus Ontology** stays the **data plane** (VDL, connectors, schema, credentials).
 
-Enterprises want AI-assisted processes (order-to-cash, demand forecasting,
-inventory risk, call-quality journeys) without letting every user prompt re-run
-a full LLM “planner” on every batch. Nexus AI Engine turns those processes into
-**versioned, reviewable journeys** that run like production software: predictable
-cost, observable runs, and safe hand-off from copilot-assisted design to
-unattended execution.
+<p>
+  <a href="VERSION"><img src="https://img.shields.io/badge/Release-0.3.1-2563eb?style=for-the-badge&labelColor=1e293b" alt="Release 0.3.1"></a>
+  <a href="#how-it-works"><img src="https://img.shields.io/badge/Journeys-DSL_%C2%B7_DAG_%C2%B7_tools-0ea5e9?style=for-the-badge&labelColor=1e293b" alt="Journeys: DSL, DAG, tools"></a>
+  <a href="docs/spec/000-ai-engine-overview.md"><img src="https://img.shields.io/badge/Plane-Compute-7c3aed?style=for-the-badge&labelColor=1e293b" alt="Compute plane"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-475569?style=for-the-badge&labelColor=1e293b" alt="License: MIT"></a>
+</p>
 
-**Who uses it**
+[Problem](#the-problem) · [Platform](#nexus-platform) · [Highlights](#highlights) · [Demos](#demos) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Studio](#journey-studio) · [Develop](#development) · [Specs](#specifications) · [Integrate](#integration-guidelines)
 
-| Persona | How they interact |
-|--------|-------------------|
-| **Operations / domain owners** | Journey Studio UI — browse journeys, start runs, cancel/retry, schedules, queue health |
-| **Platform / SRE** | Kubernetes deploy, worker scale, diagnostics, runbooks, DLQ |
-| **Product engineers** | Publish **tool packages**, wire ontology VDL/Connector APIs, embed the library or HTTP API |
-| **AI / copilot hosts** | Submit compiled journeys via REST, MCP, or SDK; monitor SSE |
-
-The engine does **not** replace Ontology’s knowledge graph, mapping rules, or
-connector vault. It **runs** what you defined once Ontology (or a copilot
-session) produced a journey.
+</div>
 
 ---
 
-## Why it exists
+Operations teams want AI-assisted processes — **order-to-cash**, **demand forecasting**, **inventory risk**, **call-quality**, **telco assurance** — without letting every user prompt re-run a full LLM “planner” on every batch. Nexus AI Engine turns those processes into **versioned, reviewable journeys** that run like production software: predictable cost, observable runs, and a clean hand-off from copilot-assisted **design** to unattended **execution**.
 
-It was **extracted from `nexus-backend`** so that:
+Functional deep dive: [`docs/functional/howitworks.md`](docs/functional/howitworks.md) · authoritative specs: [`docs/spec/README.md`](docs/spec/README.md) · operators: [`docs/user-guide/`](docs/user-guide/) · delivery: [`docs/dev-plan/000-master-plan.md`](docs/dev-plan/000-master-plan.md).
 
-1. **Execution scales independently** from the ontology UI and control-plane APIs.
-2. **Many journeys run concurrently** on workers instead of inside a single API pod.
-3. **Tool compute lives in the engine**; ontology services expose a thin **VDL +
-   Connector** HTTP surface (see [041 Ontology Data Plane](docs/spec/041-ontology-data-plane-api.md)).
-4. **The same executor semantics as nexus-sre** (FSM, graph scheduling, retries,
-   verification) apply to **business DSL journeys**, not only infra remediation.
+## The problem
 
-That split keeps credentials and schema in Ontology and keeps CPU-heavy tool runs
-in a fleet that can autoscale on queue depth.
+| Today | With Nexus AI Engine |
+|-------|----------------------|
+| LLM re-plans on every run → cost drift and surprises | Journey **authored once**, stored, versioned, **replayed** deterministically |
+| Heavy tool work inside a single API pod | **Workers scale** on queue depth; API stays thin |
+| Copilot output is hard to operationalize | **Journey DSL** + Studio: review before production schedules |
+| Credentials mixed with compute | **Ontology** holds secrets; tools call **VDL / Connector** over HTTP |
 
----
+The engine was **extracted from `nexus-backend`** so execution scales independently from ontology UI and control-plane APIs, while keeping the **same executor semantics as nexus-sre** (FSM, graph scheduling, retries, verification) for **business DSL journeys**, not only infra remediation.
 
-## Using it as an AI Engine (DAG workflow)
+## Nexus platform
 
-A **journey** is a **directed workflow**:
+| Plane | Repository / service | Role |
+|-------|----------------------|------|
+| **Data** | Nexus Ontology | Knowledge graph, VDL queries, connectors, schema, credentials — **no production journey execution** |
+| **Compute** | **Nexus AI Engine** (this repo) | Compiles and runs journeys; **tool registry**; DynamoDB + S3 state |
+| **Design-time AI** | Ontology copilot / planner | Produces or edits journeys **once**; submitters pass a versioned definition to the engine |
+| **Infra automation** | nexus-sre | Complementary executor for **LLM-produced** remediation plans |
 
-1. **Stages** form a **DAG** — each stage lists `depends_on: [other_stage_ids]`
-   so phases like `entity_resolution` → `three_way_match` → `exceptions` run
-   in order with explicit parallelism where allowed.
-2. **Steps** inside a stage are compiled into an **ExecutionGraph** (shared
-   contract with nexus-sre): sequential links, **parallel** fan-out, and
-   **`foreach`** over structured items.
-3. Each step names one **ReAct tool** from the **AI Engine tool registry** with
-   fixed `params` (often binding outputs from earlier steps, e.g. `$opportunities`).
+## Highlights
 
-Typical lifecycle:
+| Capability | Details |
+|---|---|
+| **Journey DSL** | Stages (DAG), steps, `parallel` / `foreach`; compiles to **ExecutionGraph** shared with nexus-sre |
+| **Deterministic runtime** | No LLM inside the orchestration tick loop; optional models only inside individual tools |
+| **Tool registry** | Published Python packages; **nexus-tool-sdk** → Ontology VDL & Connector APIs |
+| **Operations surface** | FastAPI, SSE live streams, MCP, queue snapshots, schedules, diagnostics |
+| **Journey Studio** | React UI — browse, edit YAML, validate, run, monitor executions with a live graph |
+| **Distributed runtime** | Redis Streams job workers, Temporal durable ticks (production path), concurrency caps |
+| **Deployable stack** | K3s local dev, kube-operator rollouts, reference Docker images |
+| **Embeddable** | Python library, mounted FastAPI routers, or standalone microservice |
 
-```text
-Author journey (YAML/JSON DSL or Studio) → validate + version in store
+## Demos
+
+Short GIF previews (full recordings under [`docs/functional/`](docs/functional/)):
+
+### Reasoning vs execution
+
+Where ontology/copilot **design** ends and the engine **runs** the graph.
+
+<img src="docs/assets/nexus-reasoning-preview.gif" alt="Reasoning versus deterministic journey execution" width="100%">
+
+**Full walkthrough:** [`docs/functional/nexus-reasoning.mp4`](docs/functional/nexus-reasoning.mp4)
+
+### Nexus for telco
+
+Operational journeys on network and assurance-style workflows.
+
+<img src="docs/assets/nexus-telco-preview.gif" alt="Nexus AI Engine telco journey demo" width="100%">
+
+**Full walkthrough:** [`docs/functional/nexusai-for-telco.mp4`](docs/functional/nexusai-for-telco.mp4)
+
+## How it works
+
+```
+Author (YAML/JSON or Studio) → validate + version in store
     → submit execution (API / schedule / MCP)
     → JourneyCompiler → ExecutionGraph
-    → ExecutionManager tick loop → ToolDispatcher → tools (nexus-tool-sdk → Ontology APIs)
-    → logs/reports (S3) + SSE to UI
+    → ExecutionManager → ToolDispatcher → tool packages → Ontology APIs
+    → logs & reports (S3) + SSE to UI
 ```
 
-DSL details: [`docs/spec/010-journey-dsl.md`](docs/spec/010-journey-dsl.md) ·
-executor tick loop: [`docs/spec/020-execution-engine.md`](docs/spec/020-execution-engine.md).
+<picture>
+  <img alt="Journey Studio journeys grid" src="docs/user-guide/images/v0.2.0-alpha/alpha-U1-journeys-grid.png" width="49%" />
+  <img alt="Order-to-cash journey detail with stages" src="docs/user-guide/images/v0.2.0-alpha/alpha-U2-o2c-detail.png" width="49%" />
+</picture>
 
-**Example shape** (simplified):
-
-```yaml
-apiVersion: nexus.ai/v1
-kind: Journey
-metadata:
-  id: order-to-cash-monitor
-  version: 3
-spec:
-  stages:
-    - id: entity_resolution
-      depends_on: []
-      steps:
-        - id: fetch_opportunities
-          tool: query_virtual_entity
-          params: { entity: Opportunity, limit: 500 }
-    - id: three_way_match
-      depends_on: [entity_resolution]
-      steps:
-        - id: match_lines
-          tool: o2c_match_order_delivery_invoice
-          params: { tolerance_pct: 0.01 }
-```
-
----
-
-## How this reduces token consumption
-
-The engine is intentionally **not** an LLM inside the execution loop:
-
-| Approach | Token / cost impact |
-|----------|---------------------|
-| **DSL authored or revised in design time** (human, Journey Studio, copilot) | The graph is stored and replayed; runtime does not re-plan with an LLM each run. |
-| **Deterministic tool steps** | Each step is `tool` + `params`; workers call Python tools and Ontology APIs, not open-ended chat. |
-| **Planner / copilot stays in Ontology** | Reasoning produces or edits a journey **once**; submitters hand a versioned definition to the engine. |
-| **Structured step outputs** | Downstream steps consume JSON fields (`$item.foo`), avoiding huge narrative context in prompts. |
-| **Versioned prompts catalog** | Prompt templates are managed via the prompts API/UI for tools that *do* call models—not re-embedded on every orchestration tick. |
-
-Optional ReAct-style tools may still call an LLM **inside a single step**; the
-engine bounds that to the step’s inputs/outputs and retry policy instead of
-re-sending the full conversation history on every graph transition.
-
----
-
-## Distributed jobs behind the agent
-
-When a user (or copilot) **starts a journey**, the API records work and **worker
-tiers** execute it off the request path:
-
-| Tier | Role |
-|------|------|
-| **API** | Auth (host), journey CRUD, submit execution, SSE, queue snapshots |
-| **Job queue** | Redis Streams (or compatible) admission, depth limits, DLQ, stale reclaim |
-| **Workers** | `job_worker` pool runs transformation/DSL jobs; **Temporal** workers (`RunExecutionWorkflow`) provide durable ticks for production |
-| **Tool runtime** | Loads published tool packages; calls Ontology over HTTP via `nexus-tool-sdk` |
-
-Concurrency is first-class: global caps (`MAX_CONCURRENT_JOBS`), per-journey
-`max_parallel_runs` / `max_parallel_steps`, and operator views (Queue,
-Operations, fleet diagnostics) in the React frontend.
-
-Spec: [`docs/spec/030-distributed-worker-runtime.md`](docs/spec/030-distributed-worker-runtime.md).
-
----
-
-## Architecture
-
-```text
-                    ┌──────────── Submitters ────────────┐
-                    │ Journey Studio · MCP · Schedulers  │
-                    │            SDK / services          │
-                    └─────────────────┬──────────────────┘
-                                      │ REST / MCP (submit)
-                                      ▼
-┌──────────────────────── Nexus AI Engine (compute) ─────────────────────────┐
-│  FastAPI (+ SSE) ──► Journey store ──► ExecutionManager ──► ToolDispatcher │
-│                           │                      │              │            │
-│                           │                      ▼              ▼            │
-│                           │               JourneyCompiler   Tool registry  │
-│                           │                      │              │            │
-│                           ▼                      ▼              ▼            │
-│                    DynamoDB state          Worker pool ◄── published tools   │
-└───────────────────────────────┬──────────────────────────────┬───────────────┘
-                                │                              │ HTTP
-                                │ logs/reports                 ▼
-                                ▼                    ┌── Ontology (data) ──┐
-                             S3 artifacts            │ VDL · Connectors    │
-                                                     │ schema · credentials│
-                                                     └─────────────────────┘
-```
+<picture>
+  <img alt="Start processing a journey run" src="docs/user-guide/images/v0.2.0-alpha/alpha-U3-start-processing.png" width="49%" />
+  <img alt="Live logs drawer during execution" src="docs/user-guide/images/v0.2.0-alpha/alpha-U5-logs-drawer.png" width="49%" />
+</picture>
 
 <details>
-<summary>Mermaid (GitHub / viewers that support diagram blocks)</summary>
+<summary>Architecture diagram (Mermaid)</summary>
 
 ```mermaid
 flowchart TB
@@ -223,194 +152,123 @@ flowchart TB
 
 </details>
 
-Deeper diagrams and deployment topology:
-[`docs/spec/001-system-architecture.md`](docs/spec/001-system-architecture.md) ·
-[`docs/spec/000-ai-engine-overview.md`](docs/spec/000-ai-engine-overview.md).
+Deeper architecture: [`docs/spec/001-system-architecture.md`](docs/spec/001-system-architecture.md) · DSL: [`docs/spec/010-journey-dsl.md`](docs/spec/010-journey-dsl.md) · executor: [`docs/spec/020-execution-engine.md`](docs/spec/020-execution-engine.md).
 
----
+### Token and model cost
 
-## Current state
+| Approach | Effect |
+|----------|--------|
+| DSL authored at **design time** (human, Studio, copilot) | Graph stored and replayed; runtime does not re-plan each run |
+| **Tool** steps with fixed `params` | Workers call tools and Ontology APIs, not open-ended chat |
+| **Structured outputs** | Downstream steps bind JSON (`$item.foo`), not narrative history |
+| **Prompts catalog** | Versioned templates for tools that call models — not on every tick |
 
-| Area | Status (repo `backend/VERSION` tracks API; see `VERSION` at repo root) |
-|------|--------|
-| Journey DSL models, validator, **compiler → ExecutionGraph** | Shipped |
-| **ExecutionManager**, FSM, tool dispatch, verification/retry hooks | Shipped (in-process + persistence paths) |
-| Reference **FastAPI** server (journeys, jobs, queue, executions, prompts, diagnostics) | Shipped |
-| **React Journey Studio** frontend (`frontend/`) | Shipped (evolving toward v0.3.0 GA scope) |
-| DynamoDB / S3 adapters, local K3s dev workflow | Shipped |
-| **Redis Streams job workers** (`job_worker`) | Shipped for queue-backed runs |
-| **Temporal** worker entrypoints | Present; production hardening per [v0.2.0 distributed runtime](docs/dev-plan/releases/v0.2.0-distributed-runtime.md) |
-| Tool packages + **nexus-tool-sdk** → Ontology VDL/Connector | In active use; registry model per [040](docs/spec/040-tool-registry-integration.md) |
-| **v1.0.0** production GA (decouple legacy backend, full fleet UAT) | Planned — [master plan](docs/dev-plan/000-master-plan.md) |
+## Quick start
 
-**Stability:** Semver is past the original `0.1.0a1` extraction; APIs and contracts
-are still tightening toward **v1.0.0**. Pin releases in production; see
-[Integration guidelines](#integration-guidelines) and `docs/spec/ROUTE_PARITY.md`.
-
----
-
-## What ships in this repo
-
-- A **library core** (`nexus_ai_engine`) — journeys, executor, adapters, services.
-- A **reference FastAPI + MCP server** (`nexus-ai-engine serve`) and **workers**.
-- A **Journey Studio** React app and embedded UI assets in the Python package.
-- An **importable testing harness** (`nexus_ai_engine.testing`) for in-process
-  and HTTP-smoke tests without AWS (see [Testing](#testing)).
-
-## Install
-
-```bash
-# From the internal Python index
-pip install nexus-ai-engine
-
-# Direct from GitHub (pin to a tag or main)
-pip install "nexus-ai-engine @ git+https://github.com/nexusdataai/nexus-ai-engine.git@main"
-
-# Editable, side-by-side with nexus-backend during development
-pip install -e /path/to/nexus-ai-engine
-```
-
-Available extras:
-
-```bash
-pip install "nexus-ai-engine[aws]"      # boto3/botocore for the default adapters
-pip install "nexus-ai-engine[server]"   # FastAPI + uvicorn + fastmcp + httpx
-pip install "nexus-ai-engine[harness]"  # everything above + behave + pytest-benchmark
-pip install "nexus-ai-engine[test,dev]" # full test + dev toolchain
-```
-
-## Layout
-
-```
-nexus-ai-engine/
-├── backend/          # Python library + FastAPI reference server
-├── frontend/         # Journey Studio React SPA (Vite)
-├── deploy/k8s/       # Kubernetes manifests
-├── docs/             # Specs, user guide, dev plans
-├── scripts/          # K3s local dev helpers (port-forward, verify, legacy-deploy)
-├── tests/            # Unit, integration, e2e, BDD
-├── sdk/              # Tool SDK packages + sample journeys
-├── VERSION           # Repo-level semver
-└── Makefile          # Dev + deploy shortcuts
-```
-
-Core modules under `backend/src/nexus_ai_engine/`:
-
-```
-  config.py          # EngineConfig dataclass
-  factory.py         # build_engine(config)
-  contracts/         # Protocol ports, Pydantic models
-  journeys/          # DSL validator, compiler, store
-  executor/          # ExecutionManager, FSM, tool dispatcher
-  adapters/          # DynamoDB, S3, in-memory
-  server/            # Reference FastAPI app + MCP + CLI
-  testing/           # Importable test harness
-```
-
-## Local development (simple)
-
-In-memory engine — no AWS, no K3s:
+**Local (in-memory, no AWS):**
 
 ```bash
 make install-venv
 source .venv/bin/activate
-make serve                              # http://localhost:8000/health
+make serve                    # http://localhost:8000/health (or 8001 — see Makefile)
+open http://localhost:8001/ui   # embedded Journey Studio + demo journeys
 ```
 
-Or via Docker (legacy local image build):
+**Verify:**
 
 ```bash
-make docker-build && make docker-run    # http://localhost:8000/health
-```
-
-## K3s-backed local dev (recommended)
-
-Run backend and frontend on the host with hot reload, connected to the K3s local stack (Scylla/MiniStack/MinIO + operator-managed resources). No Docker image rebuild for app code changes — same model as `nexus-ontology`.
-
-### Prerequisites
-
-1. K3s cluster and local AWS stack (from `nexus-deployer`):
-
-```bash
-cd ../nexus-deployer/aws-login && ./set-context.sh 6
-cd ../nexus-deployer/kube-operator
-./operator.sh deploy
-cd ../local-k3s
-./deploy-local-aws-stack.sh --kube-context local-cluster
-./tests/verify-local-stack.sh --kube-context local-cluster
-./tests/verify-local-boto3-apis.sh --kube-context local-cluster
-```
-
-2. Register the `ai-engine-local` namespace (operator or raw manifest):
-
-```bash
-# Required — use local K3s kubeconfig (not default ~/.kube EKS contexts)
-source ../aws-login/.active-env
-# Or: export KUBECONFIG=/path/to/nexus-deployer/aws-login/.kube/config
-
-# Option A — operator product (registers namespace via NexusCapability CR)
-./deploy-capability.sh --product local-ai-engine --env local
-
-# Option B — apply deps manifest directly
-kubectl --context local-cluster apply -f examples/nexus-ai-engine-local-dev-deps.yaml
-```
-
-If you see `the server has asked for the client to provide credentials`, kubectl is pointed at EKS instead of local K3s — run `source ../aws-login/.active-env` or `./set-context.sh 6` first.
-
-3. Seed local DynamoDB tables and S3 buckets for ai-engine:
-
-```bash
-cd ../../nexus-ai-engine
-make init-k3s-local-aws    # creates ai-engine-local-{journeys,executions,prompts} + buckets
-```
-
-Demo journeys are **not** stored in Scylla automatically. With K3s local dev the backend uses DynamoDB (`ai-engine-local-journeys`), which starts empty. On first startup the API seeds the 5 bundled demo journeys when `ENVIRONMENT=local` (disable with `SEED_DEMO_JOURNEYS=false`). To re-seed manually:
-
-```bash
-make seed-k3s-dev-journeys
-# or: ./scripts/seed-sample-journeys.sh --base http://127.0.0.1:8000
-```
-
-### Daily workflow
-
-```bash
-# Terminal 1 — port-forwards (auto-started by make dev-backend if missing)
-make port-forward-k3s      # or: make ensure-k3s-dev
-
-# Terminal 2 — backend
-cp backend/.env.local.k3s.example backend/.env.local   # once
-make dev-backend           # uses .venv + unsets AWS_PROFILE
-
-# Terminal 3 — frontend (start backend first)
-cp frontend/.env.local.k3s.example frontend/.env.local   # once
-make dev-frontend
-```
-
-| Service | Host endpoint |
-|---------|---------------|
-| Backend API | http://localhost:8000 |
-| Frontend UI | http://localhost:8080 |
-| DynamoDB (Scylla) | http://127.0.0.1:8001 |
-| Athena/Glue (MiniStack) | http://127.0.0.1:4566 |
-| S3 (MinIO) | http://127.0.0.1:9000 |
-
-Verify:
-
-```bash
-make verify-k3s-dev
 curl -sf http://127.0.0.1:8000/health
 curl -sf http://127.0.0.1:8000/api/v1/journeys/ | head -c 200
 ```
 
-Stop port-forwards: `make stop-port-forward-k3s`
+**Install as a package:**
 
-**Important:** Do not reuse a prod-oriented `backend/.env.local` for K3s dev — use `backend/.env.local.k3s.example` (`CAPABILITY_NAME=ai-engine`, `ENVIRONMENT=local`). **Do not set `AWS_PROFILE=local`** when running the host backend; the Makefile unsets it and uses `minioadmin` keys from `.env.local`.
+```bash
+pip install "nexus-ai-engine[server,aws]"
+# editable monorepo dev:
+pip install -e /path/to/nexus-ai-engine
+```
 
-**Resource naming:** DynamoDB tables and S3 buckets follow `{capability}-{environment}-{purpose}` locally (e.g. `ai-engine-local-journeys`). Remote AWS uses legacy names via SSM (e.g. `ai-engine-journeys-dev`). Set only `CAPABILITY_NAME` and `ENVIRONMENT` — do not hardcode table names unless overriding a single resource.
+Extras: `[aws]` boto adapters · `[server]` FastAPI/uvicorn/MCP · `[harness]` test toolchain · `[test,dev]` full CI set.
 
-Port-forward PID file: `.k3s-port-forward-ai-engine.pids` (separate from ontology’s PID file).
+## Journey Studio
 
-## Deploy (kube-operator)
+Standalone React app (`frontend/`) and embedded UI in the Python package (`/ui`).
+
+| Environment | URL |
+|-------------|-----|
+| Local Vite | `http://127.0.0.1:5173` (proxies API to `:8000`) |
+| Embedded (reference server) | `http://localhost:8001/ui` |
+| Cluster UI pod | `nexus-ai-engine-ui` service, port **8080** |
+
+Bundled demo journeys include order-to-cash, call processing, demand forecasting, inventory optimization, and supply-chain risk. Guide: [`docs/user-guide/07-journey-studio.md`](docs/user-guide/07-journey-studio.md) · spec: [`docs/spec/UI.md`](docs/spec/UI.md).
+
+## Current state
+
+| Area | Status |
+|------|--------|
+| Journey DSL, validator, **compiler → ExecutionGraph** | Shipped |
+| **ExecutionManager**, FSM, tool dispatch, verification hooks | Shipped |
+| Reference **FastAPI** (journeys, jobs, queue, executions, prompts, diagnostics) | Shipped |
+| **Journey Studio** frontend | Shipped (evolving toward v0.3.0 GA scope) |
+| DynamoDB / S3 adapters, local K3s workflow | Shipped |
+| **Redis Streams** `job_worker` | Shipped |
+| **Temporal** workers | Present; production hardening per [v0.2.0 distributed runtime](docs/dev-plan/releases/v0.2.0-distributed-runtime.md) |
+| **v1.0.0** production GA | Planned — [master plan](docs/dev-plan/000-master-plan.md) |
+
+Semver is past initial `0.1.0a1` extraction; pin image tags and Python versions in production until **v1.0.0**. HTTP surface: [`docs/spec/ROUTE_PARITY.md`](docs/spec/ROUTE_PARITY.md).
+
+## What ships in this repo
+
+| Path | Contents |
+|------|----------|
+| `backend/` | `nexus_ai_engine` library + reference FastAPI/MCP server |
+| `frontend/` | Journey Studio (Vite + React) |
+| `deploy/k8s/` | Kubernetes manifests |
+| `docs/` | Specs, user guide, functional demos ([`docs/functional/`](docs/functional/)) |
+| `sdk/` | Tool SDK packages + sample journeys |
+| `tests/` | Unit, integration, e2e, BDD |
+| `Makefile` | Dev, test, K3s, deploy shortcuts |
+
+Core Python modules: `config` · `factory` · `contracts` · `journeys` · `executor` · `adapters` · `server` · `testing`.
+
+<details>
+<summary>K3s-backed local dev (recommended for AWS-shaped persistence)</summary>
+
+Backend and frontend on the host with hot reload, wired to the local K3s stack (Scylla/MiniStack/MinIO).
+
+**Prerequisites** — from `nexus-deployer`: context `local`, operator deploy, local AWS stack verified.
+
+```bash
+cd ../nexus-deployer/aws-login && ./set-context.sh 6
+# register ai-engine-local namespace (operator or manifest)
+cd ../../nexus-ai-engine
+make init-k3s-local-aws
+cp backend/.env.local.k3s.example backend/.env.local    # once
+cp frontend/.env.local.k3s.example frontend/.env.local  # once
+```
+
+**Daily workflow:**
+
+```bash
+make ensure-k3s-dev    # port-forwards
+make dev-backend       # :8000
+make dev-frontend      # :8080
+make verify-k3s-dev
+```
+
+| Service | Endpoint |
+|---------|----------|
+| Backend API | http://localhost:8000 |
+| Frontend UI | http://localhost:8080 |
+| DynamoDB (Scylla) | http://127.0.0.1:8001 |
+
+Do **not** reuse prod `backend/.env.local` for K3s — use `.env.local.k3s.example` (`CAPABILITY_NAME=ai-engine`, `ENVIRONMENT=local`). Demo journeys seed on first local API start (`SEED_DEMO_JOURNEYS`, default on) or via `make seed-k3s-dev-journeys`.
+
+</details>
+
+<details>
+<summary>Deploy (kube-operator)</summary>
 
 ```bash
 cd ../nexus-deployer/kube-operator
@@ -420,350 +278,49 @@ cd ../nexus-deployer/kube-operator
 ./app-rollout.sh --capability ai-engine --env dev --version <tag> ai-engine-all
 ```
 
-Or from this repo:
+Or from this repo: `make deploy-dev`. Images: `nexus-ai-engine-api`, `nexus-ai-engine-ui`. Namespace: `ai-engine-{env}`.
 
-```bash
-make deploy-dev
-```
+Legacy EKS: [`scripts/legacy-deploy/README.md`](scripts/legacy-deploy/README.md).
 
-## Images
-
-| Component | ECR repository | K8s deployment |
-|-----------|----------------|----------------|
-| API | `nexus-ai-engine-api` | `nexus-ai-engine` |
-| UI | `nexus-ai-engine-ui` | `nexus-ai-engine-ui` |
-
-Namespace: `ai-engine-{env}` (e.g. `ai-engine-dev`, `ai-engine-prod`; prod uses `ai-engine`).
-
-Legacy standalone EKS deploy (IAM, CloudFormation, `deploy-and-test.sh`): [scripts/legacy-deploy/README.md](scripts/legacy-deploy/README.md).
-
----
-
-Health/readiness/version plus journey/job/queue/execution/logs/reports/prompts
-routes are exercised in CI and local K3s against in-memory and DynamoDB-backed
-configs. See [docs/spec/ROUTE_PARITY.md](docs/spec/ROUTE_PARITY.md) for the
-canonical HTTP surface.
-
-## Embedded journey studio UI
-
-The reference server ships a small React UI bundled inside the Python
-package. Open it with `kubectl port-forward` — no ingress, no auth, no
-build tooling:
-
-```bash
-# Local dev
-make serve
-open http://localhost:8001/ui
-
-# Deployed pod
-kubectl -n ai-engine port-forward svc/nexus-ai-engine 8000:8000
-open http://localhost:8000/ui
-```
-
-What you can do:
-
-- Browse the 5 seeded journeys (order-to-cash, call-processing,
-  demand-forecasting, inventory-optimization, supply-chain-risk) with
-  search, filters, and per-journey KPIs.
-- Open a **Journey Studio** to view stages + steps and click
-  **Start Processing** to kick off a simulated job; live progress streams
-  via SSE into a logs drawer.
-- Inspect job history, **Cancel** running jobs, **Retry** failed ones.
-- Manage **Batch Schedules** — create, toggle, delete, Run Now.
-- Edit the **prompts catalog** with a version-history audit log and a
-  one-click reset to defaults.
-
-See [docs/spec/UI.md](docs/spec/UI.md) for the architecture, component tree, and how
-to add pages or API routes.
+</details>
 
 ## Integration guidelines
 
-`nexus-ai-engine` is designed to be embedded in three different shapes. Pick
-the one that matches your host application; the underlying core is the same.
+| Mode | Best for |
+|------|----------|
+| **1. Python library** | Direct service calls in your app — `build_engine(EngineConfig(...))` |
+| **2. Mount FastAPI routers** | Existing FastAPI host; you own auth middleware |
+| **3. Standalone pod** | HTTP boundary, polyglot clients |
+| **4. MCP** | `nexus-ai-engine serve --mcp-stdio` or `--mcp-http` |
+| **5. Test harness** | `nexus_ai_engine.testing` fixtures — in-process or against a deployed URL |
 
-| Mode | Best for | Install | Coupling |
-|------|----------|---------|----------|
-| 1. Embed as a Python library | Apps that already host their own framework and want direct service calls | `nexus-ai-engine[aws]` | Tightest — single process |
-| 2. Mount the FastAPI routers in your app | Apps using FastAPI that want the journey/job/prompts HTTP surface "for free" | `nexus-ai-engine[server,aws]` | Same process, separate URL prefix |
-| 3. Run as an independent pod / microservice | Polyglot fleets, language-agnostic clients, multi-tenant isolation | Docker image / `[server]` extra | HTTP boundary |
-| 4. Connect via MCP | LLM clients (Claude Desktop, Cursor, custom MCP hosts) | `[server]` extra (phase 7+) | stdio / HTTP MCP |
-| 5. Use the harness in your own tests | Anyone — the harness is import-safe at any time | `nexus-ai-engine[harness]` | Test-time only |
+Configuration flows through **`EngineConfig`** only (library does not read env); the reference server CLI maps env vars for convenience. Auth, multi-tenant key layout, and cross-pod SSE require host-app or ingress choices — see prior integration detail in git history or expand via [`docs/spec/`](docs/spec/).
 
-Modes 1–3 and 5 are usable today against the reference server and K3s
-deployments. MCP (mode 4) is available on the server CLI; confirm tool parity
-for your client in [ROUTE_PARITY.md](docs/spec/ROUTE_PARITY.md).
-
-### Mode 1 — Embed as a Python library
-
-For apps that want to call services directly without HTTP overhead.
-
-```python
-# your_app/bootstrap.py
-from nexus_ai_engine.config import EngineConfig
-from nexus_ai_engine.factory import build_engine
-
-config = EngineConfig(
-    region="us-east-1",
-    role_arn="arn:aws:iam::123456789012:role/your-engine-role",
-    dynamodb_transformation_table="prod-transformation",
-    dynamodb_prompts_table="prod-prompts",
-    s3_journey_logs_bucket="prod-journey-logs",
-    s3_journey_reports_bucket="prod-journey-reports",
-    max_concurrent_jobs=20,
-)
-
-engine = build_engine(config)
-
-# Services are available on the built engine object (exact surface varies by release):
-#   journey_id = await engine.journeys.create(...)
-#   job_id     = await engine.jobs.run(...)
-#   logs       = await engine.logs.get(...)
-```
-
-Custom domain stages register at startup via the stage registry (activates
-phase 8):
-
-```python
-from nexus_ai_engine.stages import register_stage
-from your_app.stages import MyCustomStage
-
-register_stage("my_custom_stage", MyCustomStage)
-```
-
-### Mode 2 — Mount the FastAPI routers in your app
-
-For host apps that already run FastAPI (e.g. nexus-backend itself in
-phase 10+). Use the library's routers under their canonical prefixes;
-add your own auth, rate-limiting, and observability middleware on top.
-
-```python
-# your_app/main.py
-from fastapi import FastAPI
-
-from nexus_ai_engine.factory import build_engine
-from nexus_ai_engine.config import EngineConfig
-from nexus_ai_engine.server.app import (
-    JOURNEYS_PREFIX,
-    PROMPTS_PREFIX,
-)
-from nexus_ai_engine.server.routers import (
-    health,
-    journeys,
-    jobs,
-    logs,
-    reports,
-    prompts,
-)
-
-app = FastAPI(title="Your App")
-
-# Your own auth middleware FIRST — the library does not ship auth
-app.add_middleware(YourCognitoAuthMiddleware)
-
-# Then mount the engine routers
-app.include_router(health.router, tags=["health"])
-app.include_router(journeys.router, prefix=JOURNEYS_PREFIX, tags=["journeys"])
-app.include_router(jobs.router,     prefix=JOURNEYS_PREFIX, tags=["jobs"])
-app.include_router(logs.router,     prefix=JOURNEYS_PREFIX, tags=["logs"])
-app.include_router(reports.router,  prefix=JOURNEYS_PREFIX, tags=["reports"])
-app.include_router(prompts.router,  prefix=PROMPTS_PREFIX,  tags=["prompts"])
-
-@app.on_event("startup")
-async def _wire_engine() -> None:
-    app.state.engine = build_engine(EngineConfig(...))
-```
-
-The reference server's `create_app(engine)` does the same wiring for you if
-you don't need to interleave with other routers — see
-`nexus_ai_engine.server.create_app`.
-
-### Mode 3 — Run as an independent pod / microservice
-
-Already wired end-to-end. Build the image, deploy the manifests, talk to it
-over HTTP. See the [Deployment as an independent pod](#deployment-as-an-independent-pod)
-section below. Calls from another service:
-
-```python
-import httpx
-
-NEXUS = "http://nexus-ai-engine.nexus-ai-engine-dev.svc.cluster.local:8000"
-
-async def list_journeys() -> list[dict]:
-    async with httpx.AsyncClient(base_url=NEXUS) as client:
-        resp = await client.get("/api/v1/journeys/")
-        resp.raise_for_status()
-        return resp.json()
-```
-
-Health probes for Kubernetes / your load balancer:
-
-| Endpoint     | Use as                |
-|--------------|-----------------------|
-| `/health`    | liveness probe        |
-| `/readiness` | readiness probe       |
-| `/version`   | deployment audit      |
-
-### Mode 4 — Connect via MCP
-
-The reference server can expose MCP tools (journey, logs/reports, and related
-surfaces—see [ROUTE_PARITY](docs/spec/ROUTE_PARITY.md)) so clients such as
-Claude Desktop or Cursor can submit and inspect runs without custom HTTP glue:
-
-```bash
-# stdio (Claude Desktop, Cursor)
-nexus-ai-engine serve --mcp-stdio
-
-# HTTP MCP (other hosts)
-nexus-ai-engine serve --mcp-http --port 9000
-```
-
-Configure your MCP client to invoke the binary or hit the HTTP endpoint
-exactly as it would for nexus-backend's MCP server today.
-
-### Mode 5 — Use the harness in your own tests
-
-Any project depending on `nexus-ai-engine[harness]` automatically picks up
-the shipped pytest fixtures (registered via the `pytest11` entry point):
-
-```python
-# your_project/tests/test_my_journey.py
-import pytest
-
-@pytest.mark.asyncio
-async def test_my_journey_runs(http_client, journey_runner, samples_dir):
-    # 1. Hit the in-process FastAPI harness
-    health = await http_client.get("/health")
-    assert health.status_code == 200
-
-    # 2. Run a plugin-journey YAML end-to-end (phase 9+)
-    result = journey_runner.run(samples_dir / "my_journey.yaml")
-    assert result.ok
-```
-
-The harness factories are also usable directly (no pytest required):
-
-```python
-from nexus_ai_engine.testing import (
-    JourneyYAMLRunner,
-    TestHttpClient,
-    make_test_app,
-    make_test_engine,
-)
-
-app = make_test_app()
-async with TestHttpClient(app) as client:
-    resp = await client.get("/api/v1/journeys/")
-```
-
-`TestHttpClient(base_url="https://nexus-ai-engine-dev....")` works the same
-way against a real deployed pod, so the same test code runs in-process for
-CI and against staging for smoke checks.
-
-### Configuration contract
-
-All configuration flows through `EngineConfig` ([backend/src/nexus_ai_engine/config.py](backend/src/nexus_ai_engine/config.py)).
-The library never reads environment variables itself; consumers build the
-dataclass from whichever source they prefer (env, SSM, Secrets Manager,
-Kubernetes ConfigMap, app config file).
-
-The reference server's CLI does read env vars as a convenience; the
-authoritative names are:
-
-| Env var | EngineConfig field | Required by phase |
-|---------|--------------------|-------------------|
-| `AWS_REGION`                       | `region`                          | 5+ |
-| `AWS_ROLE_ARN`                     | `role_arn`                        | optional |
-| `DYNAMODB_TRANSFORMATION_TABLE`    | `dynamodb_transformation_table`   | 7 |
-| `DYNAMODB_PROMPTS_TABLE`           | `dynamodb_prompts_table`          | 5 |
-| `S3_JOURNEY_LOGS_BUCKET`           | `s3_journey_logs_bucket`          | 6 |
-| `S3_JOURNEY_REPORTS_BUCKET`        | `s3_journey_reports_bucket`       | 6 |
-| `MAX_CONCURRENT_JOBS`              | `max_concurrent_jobs`             | 7 |
-
-For local dev, use in-memory adapters or K3s-backed DynamoDB (see
-[K3s-backed local dev](#k3s-backed-local-dev-recommended)). Production requires
-table and bucket names in `EngineConfig`.
-
-### Choose your storage adapters
-
-The shipped adapters live under `backend/src/nexus_ai_engine/adapters/` and are
-selected via `build_engine(...)` overrides (lands in phase 3):
-
-- **DynamoDB + S3 (default).** Enable `[aws]` extra; pass real table/bucket
-  names in `EngineConfig`. Item layout matches nexus-backend so no data
-  migration is needed when swapping the backend in phase 10.
-- **In-memory.** Used by the harness; suitable for tests and local prototyping.
-  No AWS dependency.
-- **Custom.** Implement the Protocols in `nexus_ai_engine.contracts` and
-  inject them into `build_engine` (e.g. Postgres-backed `JourneyRepository`,
-  filesystem `LogSink`, Redis `EventSink`). Each port is small (5–10 methods)
-  and documented in the module docstring once it lands.
-
-### Auth, observability, multi-tenancy
-
-These are intentionally **out of scope** for the library:
-
-- **Auth.** No middleware. Add Cognito / OAuth / RBAC in your host app
-  (mode 2) or as an ingress concern (mode 3). The library trusts the caller.
-- **Multi-tenancy.** The journey/job key layout (`JOURNEY#{id}`,
-  `JOB#{order}#{stage}#...`) does not currently include a tenant prefix.
-  If you need hard tenant isolation, prefix `journey_id` in your host app
-  before calling the library, or supply a tenant-aware adapter via the
-  custom-adapter route.
-- **Observability.** The library logs via `loguru` and emits SSE through
-  `SSEManager`. Wire your tracer / metrics / log shipper in the host process;
-  the library makes no global modifications.
-- **SSE multi-pod limitation.** `SSEManager` is in-process. If you scale
-  beyond one pod **and** rely on SSE, route SSE traffic with sticky sessions
-  or replace `EventSink` with a Redis-backed adapter (custom adapter route).
-
-### Versioning policy
-
-- Release lines follow [`docs/dev-plan/`](docs/dev-plan/README.md) (v0.2.x … v1.0.0).
-- Pin **image tags** and **Python package versions** in production until v1.0.0 GA.
-- Pre-1.0 minors may include contract adjustments; run `make test-all` when upgrading.
-
-See [Current state](#current-state) above; [`CHANGELOG.md`](CHANGELOG.md) when present for release notes.
-
-## Testing
-
-The library is tested in complete isolation from nexus-backend and AWS — no
-credentials, no network, no backend process required. See
-[tests/README.md](tests/README.md) for the full tier guide.
-
-```bash
-make install-venv && source .venv/bin/activate
-make test                # unit tests (<5s)
-make test-all            # every tier (unit + integration + contract + property + e2e + journeys + bdd + endurance-smoke)
-make coverage            # branch coverage with a 60% floor (ratcheting up per phase)
-make journey             # run a sample plugin-journey YAML end-to-end
-```
-
-Tiered test directories:
-
-- `tests/unit/`        fast Python-only tests
-- `tests/integration/` moto-backed AWS adapter tests
-- `tests/contract/`    parametrized across adapter implementations
-- `tests/property/`    hypothesis state-machine tests
-- `tests/e2e/`         in-process `httpx.AsyncClient` against the reference FastAPI app
-- `tests/bdd/`         behave scenarios against the in-process harness
-- `tests/endurance/`   concurrent load smoke (heavy scenarios opt-in)
-- `tests/journeys/`    plugin-journey YAMLs exercised end-to-end
-
-## Legacy EKS deploy
-
-Standalone manifests under `deploy/k8s/` plus IAM/CloudFormation scripts live under `scripts/legacy-deploy/`. See [scripts/legacy-deploy/README.md](scripts/legacy-deploy/README.md) for the full playbook (admin IAM setup, `deploy-and-test.sh`, port-forward, in-pod tests, tear-down).
+**Health probes:** `/health` (liveness) · `/readiness` · `/version`.
 
 ## Development
 
 ```bash
-make install-venv         # create .venv and install with all extras
-source .venv/bin/activate
-make watch                # TDD watch mode on unit tests
-make lint                 # ruff
-make typecheck            # mypy
-make all                  # pre-push gate: clean + lint + typecheck + test-all + coverage + build
+make install-venv && source .venv/bin/activate
+make test                # fast unit tier
+make test-all            # full CI tiers
+make lint && make typecheck
+make all                 # pre-push gate
 ```
+
+Test layout: [`tests/README.md`](tests/README.md).
+
+## Specifications
+
+| Doc | Topic |
+|-----|--------|
+| [000 Overview](docs/spec/000-ai-engine-overview.md) | Vision, mission, concepts |
+| [010 Journey DSL](docs/spec/010-journey-dsl.md) | Journey language |
+| [020 Execution engine](docs/spec/020-execution-engine.md) | FSM, ticks, dispatch |
+| [030 Worker runtime](docs/spec/030-distributed-worker-runtime.md) | Queue, workers, Temporal |
+| [040 Tool registry](docs/spec/040-tool-registry-integration.md) | Published tools |
+| [041 Ontology data plane](docs/spec/041-ontology-data-plane-api.md) | VDL / Connector contract |
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

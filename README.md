@@ -70,14 +70,6 @@ Where ontology/copilot **design** ends and the engine **runs** the graph.
 
 **Full walkthrough:** [`docs/functional/nexus-reasoning.mp4`](docs/functional/nexus-reasoning.mp4)
 
-### Nexus for telco
-
-Operational journeys on network and assurance-style workflows.
-
-<img src="docs/assets/nexus-telco-preview.gif" alt="Nexus AI Engine telco journey demo" width="100%">
-
-**Full walkthrough:** [`docs/functional/nexusai-for-telco.mp4`](docs/functional/nexusai-for-telco.mp4)
-
 ## How it works
 
 ```

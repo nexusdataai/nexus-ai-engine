@@ -117,11 +117,9 @@ spec:
 
 ## Demos and walkthrough media
 
-Repository assets (GIF previews for README; full length in `docs/functional/`):
-
-| Topic | Preview | Full video |
-|-------|---------|------------|
-| **AI Automation — journeys** — browse journeys, progress, and runs in the Nexus workspace | `docs/assets/nexus-ai-engine-preview.gif` | [nexus-ai-engine.mp4](./nexus-ai-engine.mp4) |
+| Topic | Watch |
+|-------|--------|
+| **Nexus AI Engine** — workflow engine, hybrid model routing, AI Automation | [YouTube: youtu.be/nUMGAyMK6dg](https://youtu.be/nUMGAyMK6dg) |
 
 ---
 

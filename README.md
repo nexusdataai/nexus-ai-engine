@@ -2,7 +2,9 @@
 
 # Nexus AI Engine
 
-<img src="docs/assets/banner.gif" alt="Nexus AI Engine — journey execution and Journey Studio" width="100%">
+<a href="https://youtu.be/nUMGAyMK6dg">
+  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/maxresdefault.jpg" alt="Nexus AI Engine — watch the demo on YouTube" width="100%">
+</a>
 
 ### Run versioned business journeys at scale — without re-planning every batch with an LLM
 
@@ -60,15 +62,20 @@ The engine was **extracted from `nexus-backend`** so execution scales independen
 
 ## Demos
 
-Short GIF previews (full recordings under [`docs/functional/`](docs/functional/)):
+### Nexus AI Engine walkthrough (YouTube)
 
-### AI Automation — journeys in Nexus
+Watch how **Nexus Hybrid AI Engine** routes routine work through deterministic journeys and calls frontier models only when required — plus how operators manage runs in **AI Automation**.
 
-Browse journeys, track progress, and start runs from the **AI Automation** workspace (Journey Studio in the Nexus ontology UI).
+<a href="https://youtu.be/nUMGAyMK6dg">
+  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/hqdefault.jpg" alt="Play: Nexus AI Engine demo on YouTube" width="100%">
+</a>
 
-<img src="docs/assets/nexus-ai-engine-preview.gif" alt="Nexus AI Automation — journeys list, progress, and run controls" width="100%">
+<p align="center">
+  <strong>▶ <a href="https://youtu.be/nUMGAyMK6dg">https://youtu.be/nUMGAyMK6dg</a></strong>
+</p>
 
-**Full walkthrough:** [`docs/functional/nexus-ai-engine.mp4`](docs/functional/nexus-ai-engine.mp4)
+> [!NOTE]
+> GitHub does not play inline YouTube iframes in README files. Click the thumbnail (or the link above) to watch on YouTube.
 
 ## How it works
 

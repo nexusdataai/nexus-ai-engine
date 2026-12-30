@@ -121,8 +121,7 @@ Repository assets (GIF previews for README; full length in `docs/functional/`):
 
 | Topic | Preview | Full video |
 |-------|---------|------------|
-| **Reasoning vs execution** — where copilot/ontology design ends and deterministic runs begin | `docs/assets/nexus-reasoning-preview.gif` | [nexus-reasoning.mp4](./nexus-reasoning.mp4) |
-| **Nexus for telco** — operational journeys on network and assurance data | `docs/assets/nexus-telco-preview.gif` | [nexusai-for-telco.mp4](./nexusai-for-telco.mp4) |
+| **AI Automation — journeys** — browse journeys, progress, and runs in the Nexus workspace | `docs/assets/nexus-ai-engine-preview.gif` | [nexus-ai-engine.mp4](./nexus-ai-engine.mp4) |
 
 ---
 

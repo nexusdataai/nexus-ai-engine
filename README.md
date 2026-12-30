@@ -62,13 +62,13 @@ The engine was **extracted from `nexus-backend`** so execution scales independen
 
 Short GIF previews (full recordings under [`docs/functional/`](docs/functional/)):
 
-### Reasoning vs execution
+### AI Automation — journeys in Nexus
 
-Where ontology/copilot **design** ends and the engine **runs** the graph.
+Browse journeys, track progress, and start runs from the **AI Automation** workspace (Journey Studio in the Nexus ontology UI).
 
-<img src="docs/assets/nexus-reasoning-preview.gif" alt="Reasoning versus deterministic journey execution" width="100%">
+<img src="docs/assets/nexus-ai-engine-preview.gif" alt="Nexus AI Automation — journeys list, progress, and run controls" width="100%">
 
-**Full walkthrough:** [`docs/functional/nexus-reasoning.mp4`](docs/functional/nexus-reasoning.mp4)
+**Full walkthrough:** [`docs/functional/nexus-ai-engine.mp4`](docs/functional/nexus-ai-engine.mp4)
 
 ## How it works
 

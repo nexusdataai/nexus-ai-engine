@@ -82,16 +82,6 @@ Author (YAML/JSON or Studio) → validate + version in store
     → logs & reports (S3) + SSE to UI
 ```
 
-<picture>
-  <img alt="Journey Studio journeys grid" src="docs/user-guide/images/v0.2.0-alpha/alpha-U1-journeys-grid.png" width="49%" />
-  <img alt="Order-to-cash journey detail with stages" src="docs/user-guide/images/v0.2.0-alpha/alpha-U2-o2c-detail.png" width="49%" />
-</picture>
-
-<picture>
-  <img alt="Start processing a journey run" src="docs/user-guide/images/v0.2.0-alpha/alpha-U3-start-processing.png" width="49%" />
-  <img alt="Live logs drawer during execution" src="docs/user-guide/images/v0.2.0-alpha/alpha-U5-logs-drawer.png" width="49%" />
-</picture>
-
 <details>
 <summary>Architecture diagram (Mermaid)</summary>
 

@@ -2,9 +2,10 @@
 
 # Nexus AI Engine
 
-<a href="https://youtu.be/nUMGAyMK6dg">
-  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/maxresdefault.jpg" alt="Nexus AI Engine — watch the demo on YouTube" width="100%">
-</a>
+<video controls width="100%" poster="https://img.youtube.com/vi/nUMGAyMK6dg/maxresdefault.jpg">
+  <source src="https://github.com/nexusdataai/nexus-ai-engine/raw/main/docs/functional/nexus-ai-engine.mp4" type="video/mp4">
+</video>
+<p><sub>Also on <a href="https://youtu.be/nUMGAyMK6dg">YouTube</a> · GitHub README cannot embed YouTube players (iframes are blocked); this player streams the same demo from the repository.</sub></p>
 
 ### Run versioned business journeys at scale — without re-planning every batch with an LLM
 
@@ -62,20 +63,12 @@ The engine was **extracted from `nexus-backend`** so execution scales independen
 
 ## Demos
 
-### Nexus AI Engine walkthrough (YouTube)
+Walkthrough at the top of this page: **Nexus Hybrid AI Engine** — deterministic journey steps, frontier models only where needed, and **AI Automation** for operators.
 
-Watch how **Nexus Hybrid AI Engine** routes routine work through deterministic journeys and calls frontier models only when required — plus how operators manage runs in **AI Automation**.
-
-<a href="https://youtu.be/nUMGAyMK6dg">
-  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/hqdefault.jpg" alt="Play: Nexus AI Engine demo on YouTube" width="100%">
-</a>
-
-<p align="center">
-  <strong>▶ <a href="https://youtu.be/nUMGAyMK6dg">https://youtu.be/nUMGAyMK6dg</a></strong>
-</p>
-
-> [!NOTE]
-> GitHub does not play inline YouTube iframes in README files. Click the thumbnail (or the link above) to watch on YouTube.
+| Where | Link |
+|-------|------|
+| **Play on GitHub** | Use the **video player** under the title ( [`docs/functional/nexus-ai-engine.mp4`](docs/functional/nexus-ai-engine.mp4) ) |
+| **YouTube** | [youtu.be/nUMGAyMK6dg](https://youtu.be/nUMGAyMK6dg) |
 
 ## How it works
 

@@ -119,7 +119,7 @@ spec:
 
 | Topic | Watch |
 |-------|--------|
-| **Nexus AI Engine** — workflow engine, hybrid model routing, AI Automation | [YouTube: youtu.be/nUMGAyMK6dg](https://youtu.be/nUMGAyMK6dg) (README thumbnail opens in a new tab) |
+| **Nexus AI Engine** — workflow engine, hybrid model routing, AI Automation | [YouTube: youtu.be/iwkdYzqvu8c](https://youtu.be/iwkdYzqvu8c) (README thumbnail opens in a new tab) |
 
 ---
 

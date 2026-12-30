@@ -2,8 +2,8 @@
 
 # Nexus AI Engine
 
-<a href="https://youtu.be/nUMGAyMK6dg" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/maxresdefault.jpg" alt="Nexus AI Engine demo — opens on YouTube in a new tab" width="100%">
+<a href="https://youtu.be/iwkdYzqvu8c" target="_blank" rel="noopener noreferrer">
+  <img src="https://img.youtube.com/vi/iwkdYzqvu8c/maxresdefault.jpg" alt="Nexus AI Engine demo — opens on YouTube in a new tab" width="100%">
 </a>
 
 ### Run versioned business journeys at scale — without re-planning every batch with an LLM
@@ -65,11 +65,11 @@ The engine was **extracted from `nexus-backend`** so execution scales independen
 **Nexus Hybrid AI Engine** — deterministic journey steps, frontier models only where needed, and **AI Automation** for operators. Click the thumbnail at the top of this page or:
 
 <p align="center">
-  <strong>▶ <a href="https://youtu.be/nUMGAyMK6dg" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></strong> (opens in a new tab)
+  <strong>▶ <a href="https://youtu.be/iwkdYzqvu8c" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></strong> (opens in a new tab)
 </p>
 
-<a href="https://youtu.be/nUMGAyMK6dg" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.youtube.com/vi/nUMGAyMK6dg/hqdefault.jpg" alt="Play Nexus AI Engine demo on YouTube" width="100%">
+<a href="https://youtu.be/iwkdYzqvu8c" target="_blank" rel="noopener noreferrer">
+  <img src="https://img.youtube.com/vi/iwkdYzqvu8c/hqdefault.jpg" alt="Play Nexus AI Engine demo on YouTube" width="100%">
 </a>
 
 ## How it works

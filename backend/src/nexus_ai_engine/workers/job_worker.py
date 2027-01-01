@@ -271,6 +271,20 @@ def main() -> None:
     except Exception as exc:
         logger.exception("job_archival registration failed: {}", exc)
 
+    register_telco = os.getenv("REGISTER_TELCO_REVUP_STAGES", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    if register_telco:
+        try:
+            from nexus_ai_engine.stages import register_telco_revup_stages
+
+            ids = register_telco_revup_stages()
+            logger.info("Telco Revup stages registered in worker: {}", ", ".join(ids))
+        except Exception as exc:
+            logger.exception("Telco Revup stage registration failed: {}", exc)
+
     health_server = _start_health_server()
     try:
         worker_loop()

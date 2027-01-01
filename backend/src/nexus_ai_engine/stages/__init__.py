@@ -21,6 +21,7 @@ from .demo import (
 )
 from .job_archival import JobArchivalStage, register_job_archival_stage
 from .plugin_journey_stage import PluginJourneyStage
+from .telco_revup import register_telco_revup_stages
 from .registry import (
     STAGE_REGISTRY,
     clear_registry,
@@ -42,5 +43,6 @@ __all__ = [
     "list_demo_stage_ids",
     "register_demo_stages",
     "register_job_archival_stage",
+    "register_telco_revup_stages",
     "register_stage",
 ]
